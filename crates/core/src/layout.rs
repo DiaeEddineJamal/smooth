@@ -80,6 +80,22 @@ pub fn follow_room(window: Sides, old: Sides, new: Sides, most: i32) -> Option<S
     (old != new && least >= 0 && largest <= most && largest - least <= 2).then(|| std::array::from_fn(|i| window[i] + new[i] - old[i]))
 }
 
+/// How deep the room along an edge of `screen` is that `bar`, a taskbar nobody sees, still keeps for itself: as much of it as
+/// maximised windows really stay away from, which is all outside of `room`. 0 for a taskbar at another edge.
+pub fn still_kept(screen: Sides, room: Sides, bar: Sides, edge: Edge) -> i32 {
+    let (reaches, free, whole) = match edge {
+        Edge::Left => (bar[2] - screen[0], room[0] - screen[0], screen[2] - screen[0]),
+        Edge::Top => (bar[3] - screen[1], room[1] - screen[1], screen[3] - screen[1]),
+        Edge::Right => (screen[2] - bar[0], screen[2] - room[2], screen[2] - screen[0]),
+        Edge::Bottom => (screen[3] - bar[1], screen[3] - room[3], screen[3] - screen[1]),
+    };
+    if reaches * 2 < whole {
+        reaches.min(free).max(0)
+    } else {
+        0
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Item<K> {
     pub kind: K,
@@ -302,6 +318,31 @@ mod tests {
         assert_eq!(follow_room([100, 100, 900, 700], taskbar, all, 20), None);
         assert_eq!(follow_room([-8, -8, 1288, 1400], taskbar, all, 20), None);
         assert_eq!(follow_room([-8, -8, 2568, 1400], taskbar, taskbar, 20), None);
+    }
+    #[test]
+    fn a_taskbar_nobody_sees_can_still_keep_its_room() {
+        // The second screen lies to the left of the main one, and higher.
+        for screen in [[0, 0, 1920, 1080], [-2560, -300, 0, 1140]] {
+            let [l, t, r, b] = screen;
+            // Each edge with a taskbar of 60 pixels there, and the room without it.
+            let at = [
+                (Edge::Left, [l, t, l + 60, b], [l + 60, t, r, b]),
+                (Edge::Top, [l, t, r, t + 60], [l, t + 60, r, b]),
+                (Edge::Right, [r - 60, t, r, b], [l, t, r - 60, b]),
+                (Edge::Bottom, [l, b - 60, r, b], [l, t, r, b - 60]),
+            ];
+            for (edge, bar, room) in at {
+                assert_eq!(still_kept(screen, room, bar, edge), 60, "{edge:?}");
+                // It hides itself: all of the room is there, and only a line of it at the edge.
+                assert_eq!(still_kept(screen, screen, bar, edge), 0, "{edge:?}");
+                // Another program has a bar of its own next to it, which is not to be painted over.
+                let more = std::array::from_fn(|i| if room[i] == screen[i] { room[i] } else { room[i] + (room[i] - screen[i]) / 2 });
+                assert_eq!(still_kept(screen, more, bar, edge), 60, "{edge:?}");
+                for (other, bar, _) in at.iter().filter(|o| o.0 != edge) {
+                    assert_eq!(still_kept(screen, room, *bar, edge), 0, "{other:?} has nothing to do with {edge:?}");
+                }
+            }
+        }
     }
     #[test]
     fn who_is_away_keeps_the_place() {

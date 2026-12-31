@@ -283,13 +283,18 @@ edge, which one can choose; the windows hear of a new one only when the slider i
 Explorer does not always say so when it drops the strip, so the look every two seconds (see *Hiding*) compares the work area too, and asks for
 a new strip up to five times in a row.
 
+The hidden taskbar is told to hide itself, so that it keeps no room. Windows 11 lets it lie at other edges by now,
+and we have seen it ignore that at the top: the state stays as it was, and so do its 48 units of Windows. The bar asks for at least 50 of its own,
+which are fewer pixels once it is made smaller. So the same look finds out how much the taskbar keeps at our edge (`taskbar::kept`), and the strip
+of glass is as deep as that if it is more.
+
 Windows takes what is maximised along to the new room, but not every time: we have seen it leave all of them where they were, with a gap at the
 edge or under the bar. So once the room has changed, on the way out, too, and by the guard after a crash, whatever has not followed is moved by
 as much as each side of the room has (`layout::follow_room`). Only a window that filled the old room exactly is touched, and none that is full
 screen.
 
 A bar can lie on one strip of glass from side to side, always or while a window fills the screen. The strip is exactly as high as what is
-reserved, so no line of the desktop shows between it and a maximised window. The islands on it give up glass, shadow and rim of their own
+kept free, so no line of the desktop shows between it and a maximised window. The islands on it give up glass, shadow and rim of their own
 (`Glass::bare`) and move to the middle of the strip; a panel that grows out of one has them back while it is open. Next to something full screen
 there is no strip, and without the setting it is not even built.
 When our tray host forwards an app bar message to Explorer, it re-allocates the shared `APPBARDATA` block for Explorer's process and

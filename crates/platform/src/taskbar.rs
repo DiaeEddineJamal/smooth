@@ -354,6 +354,20 @@ pub fn strip_rect(m: &crate::util::Monitor, edge: Edge, deep: i32) -> RECT {
     }
 }
 
+/// How deep the room is that the hidden taskbar still keeps at an edge of a screen. It is told to hide itself, which gives the
+/// room to the windows, but we have seen Windows 11 not do that for a taskbar at the top.
+pub fn kept(m: &crate::util::Monitor, edge: Edge) -> i32 {
+    let Some((l, t, r, b)) = work_area(m.id) else { return 0 };
+    let screen = [m.x, m.y, m.x + m.w, m.y + m.h];
+    let here = |h: &HWND| is_clear(*h) && unsafe { MonitorFromWindow(*h, MONITOR_DEFAULTTONEAREST) }.0 as isize == m.id;
+    let deep = |h: HWND| {
+        let mut bar = RECT::default();
+        unsafe { GetWindowRect(h, &mut bar) }.ok()?;
+        Some(smooth_core::layout::still_kept(screen, [l, t, r, b], [bar.left, bar.top, bar.right, bar.bottom], edge))
+    };
+    explorer_bars().into_iter().filter(here).filter_map(deep).max().unwrap_or(0)
+}
+
 /// Whether `work` (`left, top, right, bottom`) still overlaps the reserved edge strip.
 pub fn strip_uncovered(work: (i32, i32, i32, i32), m: &crate::util::Monitor, edge: Edge, deep: i32) -> bool {
     let s = strip_rect(m, edge, deep);

@@ -1006,6 +1006,7 @@ impl App {
                 for s in &mut self.screens {
                     s.check_strip(&self.st);
                 }
+                self.look_at_room();
                 if self.to.keyboard.is_some() {
                     // Over a program that runs as administrator no keys are heard.
                     self.look_at_keyboard();
@@ -1315,6 +1316,7 @@ impl App {
                 for s in &mut self.screens {
                     s.check_strip(&self.st);
                 }
+                self.look_at_room();
             }
             Ev::Ending => {
                 self.screen_time();
@@ -2069,6 +2071,7 @@ impl App {
         for s in &self.screens {
             crate::drop::accept(s.input);
         }
+        self.look_at_room();
         self.st.monitor = self.screens.first().map_or(0, |s| s.m.id);
         self.st.main = self.st.monitor;
         self.st.bars = self.screens.iter().map(|s| s.m.id).collect();
@@ -2105,6 +2108,7 @@ impl App {
                 s.check_strip(&self.st);
                 s.settle();
             }
+            self.look_at_room();
             return;
         }
         self.start_over();
@@ -2286,6 +2290,16 @@ impl App {
             self.st.progress.clear();
         }
         self.reserve();
+        self.look_at_room();
+    }
+    /// The hidden taskbar may keep more room than the bar asks for. Then the strip of glass has to be deeper, if there is one.
+    fn look_at_room(&mut self) {
+        let whole = self.st.cfg.bar.backing != Backing::Off;
+        let kept = self.screens.iter().filter(|_| whole).map(|s| (s.m.id, s.kept())).collect();
+        if self.st.kept != kept {
+            self.st.kept = kept;
+            self.dirty |= topic::VIEW;
+        }
     }
     /// Keep maximised windows off the bar, or keep an eye on whether they reach it.
     fn reserve(&mut self) {
