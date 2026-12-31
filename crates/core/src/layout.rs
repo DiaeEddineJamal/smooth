@@ -96,6 +96,22 @@ pub fn still_kept(screen: Sides, room: Sides, bar: Sides, edge: Edge) -> i32 {
     }
 }
 
+/// The number Windows has for a taskbar at the bottom, among 0 for the left, 1 for the top and 2 for the right.
+pub const TASKBAR_BOTTOM: u32 = 3;
+/// The edge a taskbar goes back to that was laid at the bottom: `noted` is what was written down before that, `now` is where it is set
+/// to lie. `None` if somebody has chosen another one in the meantime. Once it is set back the note says so, see `taskbar_is_back`, and
+/// from then on the bottom is somebody's choice, too.
+pub fn taskbar_home(noted: &str, now: u32) -> Option<u32> {
+    let mut parts = noted.split_whitespace();
+    let edge = parts.next()?.parse().ok().filter(|e| *e < TASKBAR_BOTTOM)?;
+    let back = parts.next().is_some();
+    (now == edge || now == TASKBAR_BOTTOM && !back).then_some(edge)
+}
+/// The note for a taskbar that is set to lie at that edge again, while Explorer may not have heard of it.
+pub fn taskbar_is_back(edge: u32) -> String {
+    format!("{edge} back")
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Item<K> {
     pub kind: K,
@@ -342,6 +358,21 @@ mod tests {
                     assert_eq!(still_kept(screen, room, *bar, edge), 0, "{other:?} has nothing to do with {edge:?}");
                 }
             }
+        }
+    }
+    #[test]
+    fn the_taskbar_goes_back_to_its_edge() {
+        for edge in 0..TASKBAR_BOTTOM {
+            let (noted, back) = (edge.to_string(), taskbar_is_back(edge));
+            assert_eq!(taskbar_home(&noted, TASKBAR_BOTTOM), Some(edge));
+            assert_eq!(taskbar_home(&back, TASKBAR_BOTTOM), None, "it was back already, so somebody wants it at the bottom");
+            for note in [noted, back] {
+                assert_eq!(taskbar_home(&note, edge), Some(edge), "it is set, but Explorer may not have heard of it yet");
+                assert_eq!(taskbar_home(&note, (edge + 1) % TASKBAR_BOTTOM), None, "somebody has moved it");
+            }
+        }
+        for noted in ["", "x", "3", "7", "-1"] {
+            assert_eq!(taskbar_home(noted, TASKBAR_BOTTOM), None, "{noted:?}");
         }
     }
     #[test]
