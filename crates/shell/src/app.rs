@@ -1225,6 +1225,10 @@ impl App {
                 // SPI_SETWORKAREA
                 if what == 0x2F && !self.run.trial {
                     self.later(Tick::Rooms, 200);
+                    // The hidden taskbar takes its room again if somebody moves it.
+                    if taskbar::strayed() {
+                        self.after(Tick::Cover, 300);
+                    }
                 }
                 let dark = util::all_dark();
                 if std::mem::replace(&mut self.st.all_dark, dark) != dark {

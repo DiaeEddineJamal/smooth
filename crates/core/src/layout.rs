@@ -107,6 +107,10 @@ pub fn taskbar_home(noted: &str, now: u32) -> Option<u32> {
     let back = parts.next().is_some();
     (now == edge || now == TASKBAR_BOTTOM && !back).then_some(edge)
 }
+/// Whether somebody has moved the hidden taskbar away from the bottom, where it keeps no room. Not if it is just being given back.
+pub fn taskbar_strayed(noted: Option<&str>, now: u32) -> bool {
+    now < TASKBAR_BOTTOM && noted.is_none_or(|n| n.split_whitespace().nth(1).is_none())
+}
 /// The note for a taskbar that is set to lie at that edge again, while Explorer may not have heard of it.
 pub fn taskbar_is_back(edge: u32) -> String {
     format!("{edge} back")
@@ -359,6 +363,18 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn a_hidden_taskbar_that_is_moved_is_noticed() {
+        for edge in 0..TASKBAR_BOTTOM {
+            assert!(taskbar_strayed(Some("1"), edge), "it was laid at the bottom, and is at {edge} now");
+            assert!(taskbar_strayed(None, edge), "it was at the bottom anyway");
+            assert!(!taskbar_strayed(Some(&taskbar_is_back(edge)), edge), "that was us");
+        }
+        for noted in [None, Some("1"), Some("1 back")] {
+            assert!(!taskbar_strayed(noted, TASKBAR_BOTTOM), "{noted:?}");
+        }
+        assert!(!taskbar_strayed(None, 7), "nothing we know");
     }
     #[test]
     fn the_taskbar_goes_back_to_its_edge() {

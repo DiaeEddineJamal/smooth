@@ -288,9 +288,10 @@ the state stays as it was, and so do its 48 units, whatever edge our bar is at. 
 Explorer takes it back as soon as a window is there. So a taskbar that does not hide is laid at the bottom, where it does (`taskbar::park`).
 Its edge goes into `taskbar-edge.txt` first. On the way out the setting comes first, as that needs no Explorer, and the file goes only when
 Explorer has answered; until then it says `1 back` instead of `1`, so that a bottom chosen later counts. Whoever moves the taskbar while it is
-hidden keeps the new edge; only the bottom cannot be told from what we did. Should Explorer answer and the taskbar not hide at the bottom
-either, it goes back at once. Then the look above finds out how much it keeps at our edge (`taskbar::kept`), and the
-strip of glass is as deep as that if it is more.
+hidden gets the new edge once we give it back; only the bottom cannot be told from what we did. Until then it is laid at the bottom again, as
+Windows says that the room has changed (`taskbar::strayed`). Should Explorer answer and the taskbar not hide at the bottom either, it goes
+back at once. Then the look above finds out how much it keeps at our edge (`taskbar::kept`), and the strip of glass is as deep as that if it
+is more.
 
 Windows takes what is maximised along to the new room, but not every time: we have seen it leave all of them where they were, with a gap at the
 edge or under the bar. So once the room has changed, on the way out, too, and by the guard after a crash, whatever has not followed is moved by

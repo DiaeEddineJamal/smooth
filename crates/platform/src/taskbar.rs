@@ -4,7 +4,7 @@
 //! exists the taskbar is ours to restore: on exit, by the guard process, or on the next start.
 use crate::util::{data_dir, reg_flush, reg_set_u32, reg_u32};
 use smooth_core::config::Edge;
-use smooth_core::layout::{taskbar_home, taskbar_is_back, Sides, TASKBAR_BOTTOM};
+use smooth_core::layout::{taskbar_home, taskbar_is_back, taskbar_strayed, Sides, TASKBAR_BOTTOM};
 use smooth_core::store::write_atomic;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
@@ -296,26 +296,39 @@ static IN_VAIN: AtomicBool = AtomicBool::new(false);
 /// Windows 11 lets only a taskbar at the bottom hide itself. At any other edge it goes on keeping its room there, although nobody sees
 /// it. So for as long as it is hidden it lies at the bottom, wherever our bar is. Waits for Explorer.
 fn park() {
-    if IN_VAIN.load(SeqCst) || state() & ABS_AUTOHIDE != 0 {
-        return;
+    // Somebody may still be choosing an edge. Should that go on for longer, `strayed` brings us back.
+    for _ in 0..5 {
+        if IN_VAIN.load(SeqCst) || state() & ABS_AUTOHIDE != 0 || !lay_down() {
+            return;
+        }
     }
+}
+/// Lay the taskbar at the bottom. Tells whether somebody has moved it again meanwhile.
+fn lay_down() -> bool {
     match location() {
         // We only ever lay it at the bottom, so this is what the user has chosen, perhaps just now. Written down before anything happens.
         Some(edge) if edge < TASKBAR_BOTTOM => {
             if write_atomic(&edge_note(), edge.to_string().as_bytes()).is_err() || !set_location(TASKBAR_BOTTOM) {
-                return;
+                return false;
             }
         }
         // Explorer may not have heard of it.
         Some(_) if edge_note().exists() => {}
-        _ => return,
+        _ => return false,
     }
     let told = tell_location(&explorer_bars());
-    let hides = (0..20).any(|_| {
+    let mut hides = false;
+    for _ in 0..20 {
         std::thread::sleep(Duration::from_millis(50));
+        if strayed() {
+            return true;
+        }
         set_state(ABS_AUTOHIDE);
-        state() & ABS_AUTOHIDE != 0
-    });
+        hides = state() & ABS_AUTOHIDE != 0;
+        if hides {
+            break;
+        }
+    }
     // Without an answer it says nothing about the taskbar: Explorer lays it there when it is back, and `cover_again` goes on from here.
     if told && !hides {
         IN_VAIN.store(true, SeqCst);
@@ -324,6 +337,12 @@ fn park() {
         }
     }
     clear_all();
+    false
+}
+/// Whether somebody has moved the hidden taskbar, in the settings of Windows for example. Then `cover_again` lays it at the bottom again.
+pub fn strayed() -> bool {
+    let noted = std::fs::read_to_string(edge_note()).ok();
+    !RETURNED.load(SeqCst) && !IN_VAIN.load(SeqCst) && location().is_some_and(|now| taskbar_strayed(noted.as_deref(), now))
 }
 /// Set the edge back that the taskbar had. That needs no Explorer, so it is done even if that is gone already. Says whether Explorer has to
 /// hear of it.
